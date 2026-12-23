@@ -14,12 +14,14 @@
 │   ├── project-delivery-pack/     # 项目开发与交付技能包
 │   ├── tech-sharing-pack/         # 技术调研与分享技能包
 │   ├── presentation-demo-pack/    # 演示与汇报技能包
-│   └── governance-core-pack/      # 规范治理与工程防呆技能包
+│   ├── governance-core-pack/      # 规范治理与工程防呆技能包
+│   └── travel-planning-pack/      # 个人旅行规划与经验复用技能包
 ├── 01-academic-writing/           # 学术写作与论文科研场景包
 ├── 02-project-delivery/           # 项目开发与工程交付场景包
 ├── 03-tech-sharing/               # 技术分享与分析调研场景包
 ├── 04-presentation-demo/          # 汇报演示与PPTX模板场景包
 ├── 05-governance-core/            # 工作区治理与工程防呆场景包
+├── 06-travel-planning/            # 个人旅行规划与双风格模板场景包
 └── _archive/                      # 归档目录
     ├── governance-evolution/      # 治理规范演进历史 (taste v0/v2/v3)
     ├── legacy/                    # 旧版规范与旧版 SVG 提示词
@@ -39,11 +41,12 @@
 | [[03-tech-sharing/README]] | `tech-sharing-pack` | CLI工具调研、Agent调研任务库、Valyu-CLI 调研 Skill |
 | [[04-presentation-demo/README]] | `presentation-demo-pack` | 汇报演示模板、reveal.js/pptx 相关配置 |
 | [[05-governance-core/README]] | `governance-core-pack` | 工程防呆规范、达尔文 Skill 演化管理、解耦型工作区治理系统模板、审计报告 |
+| [[06-travel-planning/README]] | `travel-planning-pack` | 贵州/日本旅行经验手册、特种兵/休闲双风格模板、行前中后核对清单 |
 
 ---
 
 ## 3. 维护规则
 
 1. **Agent 自动加载**：AI 辅助编程或执行任务时，直接加载 `codex-skills/*/SKILL.md` 即可读取动作指令。
-2. **人类编辑场景包**：在 `01` 至 `05` 场景包内维护具体的 markdown 笔记、规范细节和模板，与 Skill 配置文件解耦。
+2. **人类编辑场景包**：在 `01` 至 `06` 场景包内维护具体的 markdown 笔记、规范细节和模板，与 Skill 配置文件解耦。
 3. **保持扁平**：子文件夹最深不得超过2级（如 `01-academic-writing/references/xxx.md`），禁止多层深嵌套。

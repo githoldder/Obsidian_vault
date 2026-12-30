@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>重庆成都 · 四人选点</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#1d3531;font:16px/1.6 system-ui,"PingFang SC",sans-serif}
+main{width:min(860px,94%);margin:0 auto;padding:26px 0 60px}header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(25px,5vw,40px);letter-spacing:.02em;margin:0;font-family:"Songti SC",serif}
+h2{font-size:21px;margin:16px 0 5px}p{margin:6px 0 12px}small,.hint,footer{color:#53675f;font-size:14px}
+button,select,textarea{font:inherit;color:inherit;border:1px solid #b2c0b7;border-radius:8px;background:#fffdf8;padding:8px 14px;cursor:pointer}
+button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #edae47}
+button:disabled{opacity:.55;cursor:default}button.active,.primary{color:#fff;background:#145647;border-color:#145647}
+#mode{display:flex;gap:5px}#mode button{white-space:nowrap;font-size:15px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row b{font-variant-numeric:tabular-nums}
+nav{position:sticky;top:0;background:#f8f6ef;z-index:2;padding:10px 0;box-shadow:0 1px 0 #dad9d0}
+progress{width:100%;height:6px;display:block;margin:10px 0;accent-color:#b94f30}#cities{display:flex;gap:8px;align-items:center}
+#cities button{font-size:15px;padding:5px 14px}#left{margin-left:auto;color:#793a28;background:none;border:0}
+.spot{padding:19px 2px;border-bottom:1px solid #d6dbd2;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;scroll-margin-top:180px}
+.spot strong{font-size:18px}em{font-style:normal;color:#a33d20;font-size:14px;margin-right:9px;font-weight:650}
+.spot span{font-size:12px;margin-left:8px;color:#52665c}.spot p{font-size:15px;margin:4px 0 0;color:#4b6059}
+.rate{display:flex;justify-content:space-between;gap:7px}.rate button{width:45px;height:45px;border-radius:50%;padding:0;font-weight:600;font-size:18px}
+.rate button[aria-pressed=true]{background:#ad4425;color:white;border-color:#ad4425}
+textarea{width:100%;resize:vertical;cursor:text;font:15px/1.6 ui-monospace,monospace;padding:10px;margin:7px 0}
+#ticket{scroll-margin-top:165px}#warn,#msg,#notice{color:#983718}#msg{min-height:22px}
+footer{border-top:1px solid #ddd;padding-top:12px;margin-top:30px}table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}td,th{padding:10px 5px;border-bottom:1px solid #d5dcd6}td:last-child{font-weight:bold;color:#9b381f}th{white-space:nowrap}tr[data-conflict]{background:#f7e4d4}
+@media(max-width:700px){.spot{grid-template-columns:1fr;padding:15px 0}.rate button{width:16%;border-radius:10px}#mode button{padding:6px 10px}nav .hint{font-size:13px}main{padding-top:16px}td,th{font-size:13px;padding:8px 4px}}
+</style>
+<main>
+<header><h1>重庆成都 · 选地点</h1><div id="mode"><button class="active" id="solo">打分</button><button id="team">汇总</button></div></header>
+<p class="hint">寒假旅行　/　每城 20 项　/　先选想做的事，距离留到下一轮。</p>
+<noscript>请在支持 JavaScript 的浏览器中打开，或直接填写旅行计划里的表格。</noscript>
+<section id="ballot">
+<nav>
+<div class="row"><select id="who" aria-label="我的名字"><option value="">选你的名字</option><option>巫师</option><option>乐子</option><option>战神</option><option>刺客</option></select><b id="count"></b><button id="go">查看选票 ↓</button></div>
+<progress value="0" max="40" aria-label="打分进度"></progress>
+<div id="cities"><button id="cq" class="active">重庆</button><button id="cd">成都</button><button id="left">找下一项未填</button></div>
+<div class="hint">1 跳过　2 兴趣小　3 顺路　4 想去　5 专程去</div>
+</nav>
+<p id="notice" role="status"></p>
+<div id="list"></div>
+<div id="ticket"><h2>我的选票</h2><p class="hint">再点已选分数可撤销。选票前 20 位对应重庆，后 20 位对应成都。0 代表未填，填齐后再交给汇总人。</p>
+<textarea id="mine" readonly rows="2" aria-label="我的选票文字"></textarea>
+<div class="row"><button class="primary" id="copyOne">复制我的选票</button><button id="next">继续填下一项</button></div></div>
+</section>
+<section id="group" hidden>
+<h2>把四个人的选票贴在这里</h2>
+<p class="hint">每人一行，名字和两串数字都要保留。可先填入自己的票，再粘贴其他三行。只有四人都打分的地点才算均分。</p>
+<textarea id="all" rows="6" placeholder="在此粘贴选票，每人一行" aria-label="四人选票"></textarea>
+<div class="row"><button id="add">加入我的选票</button><button class="primary" id="calc">计算均分</button></div><p role="alert" id="warn"></p>
+<div id="report" hidden><h2>按城市看结果</h2><p class="hint">各城按均分从高到低排列。浅橙色标记同时有 1 分和 5 分的点，适合先聊一聊。空缺以「—」显示。</p>
+<button class="primary" id="copyAll">复制为 Obsidian 表格</button>
+<div id="results"></div><textarea readonly aria-label="可复制的汇总表" id="out" rows="5"></textarea></div>
+</section>
+<p id="msg" role="status"></p>
+<footer>离线使用，不上传数据。个人进度尽量保存在本机当前浏览器，换设备前请复制选票。汇总内容仅保留到关页。</footer>
+</main>
+<script>
+const spots=[["渝01","解放碑","特","站在碑下看老地标被高楼包围，拍一张四人合照"],["渝02","魁星楼","特","从街面走到平台，转身猜猜自己在第几层"],["渝03","戴家巷","小","看崖壁、黄葛树和吊脚楼挤在一起，找家店坐看江面"],["渝04","洪崖洞外景","特","等吊脚楼亮灯，拍一张能看清建筑层次的近景"],["渝05","江北嘴大剧院一带","小","从对岸把洪崖洞、桥和灯影收在同一张照片里"],["渝06","朝天门广场","特","站到两江交汇处，看船转弯、听汽笛"],["渝07","湖广会馆","小","从戏台和雕花看移民如何在重庆安家"],["渝08","山城巷与悬空栈道","特","贴着山崖看长江，穿过老房子和院墙"],["渝09","十八梯","特","从街底抬头看一层层屋檐，感受上下半城的落差"],["渝10","枇杷山正街与公园","小","找树根抱墙的老街角，带着本地人的故事去看夜色"],["渝11","长江索道","特","从车厢看屋顶一点点让位给江面"],["渝12","龙门浩老街","特","坐在揽月台附近等东水门大桥亮灯"],["渝13","下浩里","小","在坡巷找老房改的小店，挑一家聊到天黑"],["渝14","鹅岭公园","小","找高处辨认两条江，看山城是怎样铺开的"],["渝15","鹅岭二厂","小","找老印刷厂的工业痕迹，拍一组电影感街景"],["渝16","李子坝观景平台","特","等一班列车穿楼，拍视频比摆拍更有意思"],["渝17","三峡博物馆与大礼堂外观","特","看《重庆：城市之路》，出来再看广场两侧的建筑"],["渝18","黄桷坪涂鸦街与交通茶馆","小","沿街找画，再端碗茶听邻桌摆龙门阵"],["渝19","大足石刻·宝顶山","特","跟讲解挑一组石刻，读出人物和生活故事"],["渝20","武隆天生三桥","特","走到天坑底部仰望天然石桥，找电影里的天福官驿"],["蓉01","人民公园·鹤鸣茶社","特","四个人围桌泡盖碗茶，留一壶水的时间聊天"],["蓉02","祠堂街","小","沿梧桐和老建筑看新店面，各挑一扇喜欢的窗"],["蓉03","成都博物馆","特","看《花重锦官城》民俗篇，认认街上的茶铺和行当"],["蓉04","宽窄巷子","特","只挑一条巷子看院门和院落，想象以前怎么过日子"],["蓉05","小通巷","小","沿小店橱窗慢逛，找个能坐下喝咖啡的角落"],["蓉06","杜甫草堂","特","各带一句诗，在竹林、茅屋和水边找对应的画面"],["蓉07","浣花溪公园","小","沿溪散步看水鸟，碰上梅花就去闻香"],["蓉08","武侯祠","特","各挑一位三国人物，进祠找他的故事和塑像"],["蓉09","锦里","特","等灯笼亮起，看看川西街巷的夜色"],["蓉10","芳华街与玉洁巷","小","翻中古小物、挑手作小店，累了喝咖啡"],["蓉11","玉林综合市场","小","找一种没吃过的熟食，几个人分着尝"],["蓉12","玉林四巷与玉林西路","小","找电影街景和歌里的小酒馆，拍自己的唱片封面"],["蓉13","成都大熊猫繁育研究基地","特","留时间看不同熊猫吃竹、爬树或睡觉，观察习性"],["蓉14","春熙路与成都 IFS","特","找爬墙熊猫，换角度拍一张有趣的合照"],["蓉15","悦来茶园·川剧折子戏","特","听一折完整的川剧，留意身段和现场锣鼓"],["蓉16","望江楼公园","小","看锦江边的竹林和古楼，找一段薛涛的故事"],["蓉17","望平街","小","沿河慢走，选间临水小店发呆"],["蓉18","东郊记忆","小","在电子管老厂房里找展览、海报和新店"],["蓉19","广汉·三星堆博物馆","特","看青铜面具和大立人，猜猜古蜀人的审美"],["蓉20","都江堰水利工程","特","从宝瓶口到鱼嘴，在现场弄懂江水怎么分流"]];
+const $=id=>document.getElementById(id),names=['巫师','乐子','战神','刺客'];
+const groups=['解放碑与崖边','解放碑与崖边','解放碑与崖边','嘉陵江夜色','嘉陵江夜色','两江汇','两江汇','下半城','下半城','老城故事','南岸江景','南岸江景','南岸江景','鹅岭到李子坝','鹅岭到李子坝','鹅岭到李子坝','人民广场','黄桷坪','远郊·大足','远郊·武隆',
+ '少城到天府广场','少城到天府广场','少城到天府广场','宽窄附近','宽窄附近','浣花溪','浣花溪','三国','三国','芳草街到玉林','芳草街到玉林','芳草街到玉林','熊猫','春熙路与戏台','春熙路与戏台','望江楼','猛追湾或东郊','猛追湾或东郊','远郊·广汉','远郊·都江堰'];
+let city=0, votes=Array(40).fill(0);
+const key=()=> 'cqcd-202701-v1-'+$('who').value;
+function save(){
+ try{localStorage.setItem(key(),votes.join(''))}catch{$('notice').textContent='本浏览器不能保存进度，请在离开前复制选票。'}
+}
+function update(){
+ const filled=votes.filter(Boolean).length;
+ $('count').textContent=filled+' / 40';
+ document.querySelector('progress').value=filled;
+ $('mine').value=$('who').value?[$('who').value,votes.slice(0,20).join(''),votes.slice(20).join('')].join(' '):'';
+ $('copyOne').disabled=!$('who').value;
+ $('left').textContent=filled===40?'已填齐 ↓':'找下一项未填';
+ $('next').hidden=filled===40;
+}
+function draw(){
+ $('cq').classList.toggle('active',!city);$('cd').classList.toggle('active',!!city);
+ $('list').innerHTML=spots.slice(city*20,city*20+20).map(([id,title,kind,what],j)=>{
+ const i=city*20+j;
+ return '<article class="spot" id="s'+i+'"><div><em>'+id+'</em><strong>'+title+'</strong><span>'+(kind==='特'?'特色':'小众')+'</span><p>'+what+'</p></div><div class="rate">'+[1,2,3,4,5].map(n=>'<button data-i="'+i+'" data-n="'+n+'" aria-label="'+title+' '+n+'分" aria-pressed="'+(votes[i]===n)+'">'+n+'</button>').join('')+'</div></article>'
+ }).join('');update()
+}
+$('who').onchange=()=>{
+ $('notice').textContent='';let data='';
+ try{if($('who').value)data=localStorage.getItem(key())||''}catch{}
+ votes=/^[0-5]{40}$/.test(data)?Array.from(data,Number):Array(40).fill(0);
+ draw()
+}
+$('list').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(!$('who').value){$('notice').textContent='先在上方选择你的名字，再打分。';$('who').focus();return}
+ const i=+b.dataset.i,n=+b.dataset.n;
+ votes[i]=votes[i]===n?0:n;
+ for(const el of b.parentElement.children)el.setAttribute('aria-pressed',String(votes[i]===+el.dataset.n));
+ save();update()
+};
+function switchCity(n){city=n;draw();window.scrollTo(0,0)}
+$('cq').onclick=()=>switchCity(0);$('cd').onclick=()=>switchCity(1);
+$('go').onclick=()=>$('ticket').scrollIntoView();
+$('left').onclick=$('next').onclick=()=>{
+ const i=votes.indexOf(0);if(i<0){$('go').click();return}
+ city=Math.floor(i/20);draw();$('s'+i).scrollIntoView()
+};
+function mode(group){
+ $('ballot').hidden=group;$('group').hidden=!group;
+ $('team').classList.toggle('active',group);$('solo').classList.toggle('active',!group);
+ $('msg').textContent='';window.scrollTo(0,0)
+}
+$('team').onclick=()=>mode(true);$('solo').onclick=()=>mode(false);
+$('all').oninput=()=>{$('report').hidden=true;$('warn').textContent='';$('msg').textContent=''};
+$('add').onclick=()=>{
+ if(!$('mine').value){$('warn').textContent='请先在打分页选择名字。';return}
+ $('all').value=[$('all').value.trim(),$('mine').value].filter(Boolean).join('\n');$('all').oninput()
+}
+function tally(input){
+ const people=new Map;
+ for(const row of input.trim().split(/\r?\n/)){
+ if(!row.trim())continue;
+ const m=row.trim().match(/^(巫师|乐子|战神|刺客)\s+([0-5]{20})\s+([0-5]{20})$/);
+ if(!m)throw Error('格式不对，请贴入原始选票，每行一个名字和两组 20 位数字。');
+ if(people.has(m[1]))throw Error(m[1]+'的选票重复了，请只留一行。');
+ people.set(m[1],Array.from(m[2]+m[3],Number))
+ }
+ const missing=names.filter(n=>!people.has(n));
+ if(missing.length)throw Error('还缺选票：'+missing.join('、'));
+ return spots.map(([id,title],i)=>{
+ const a=names.map(n=>people.get(n)[i]),avg=a.includes(0)?null:a.reduce((x,y)=>x+y,0)/4;
+ return {i,avg,conflict:a.includes(1)&&a.includes(5),cells:[id+' '+title,...a.map(x=>x||'—'),avg===null?'—':avg.toFixed(2)]}
+ }).sort((a,b)=>Math.floor(a.i/20)-Math.floor(b.i/20)||(b.avg??-1)-(a.avg??-1)||a.i-b.i)
+}
+$('calc').onclick=()=>{
+ $('all').oninput();let rows;
+ try{rows=tally($('all').value)}catch(e){$('warn').textContent=e.message;return}
+ const miss=rows.filter(r=>r.avg===null).length;
+ if(miss)$('warn').textContent=miss+' 项未填齐，尚未计算均分。';
+ const head=['地点',...names,'均分'];
+ $('results').innerHTML='<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr'+(r.conflict?' data-conflict':'')+'>'+r.cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ $('out').value=[[...head,'对应路线','决定'],Array(8).fill('---'),...rows.map(r=>[...r.cells,groups[r.i],r.conflict?'分歧待聊':''])].map(r=>'| '+r.join(' | ')+' |').join('\n');
+ $('report').hidden=false
+}
+async function copy(id,btn){
+ const box=$(id),label=btn.textContent;
+ try{await navigator.clipboard.writeText(box.value);btn.textContent='已复制'}
+ catch{box.focus();box.select();btn.textContent='已选中，请手动复制'}
+ setTimeout(()=>btn.textContent=label,2400)
+}
+$('copyOne').onclick=e=>copy('mine',e.currentTarget);
+$('copyAll').onclick=e=>copy('out',e.currentTarget);
+$('who').value='';draw()
+</script></html>

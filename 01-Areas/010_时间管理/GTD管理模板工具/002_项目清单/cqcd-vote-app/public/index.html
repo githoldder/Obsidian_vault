@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>重庆成都 · 四人旅行实时投票</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">2027.01.26 — 02.01　/　四人冬游 · 实时同步版</p>
+      <h1>重庆吃好，成都慢逛</h1>
+    </div>
+    <nav id="menu">
+      <button data-tab="pick" class="active">看图打分</button>
+      <button data-tab="atlasPage">投票地图</button>
+      <button data-tab="group">四人汇总</button>
+      <button data-tab="budget">预算</button>
+    </nav>
+  </header>
+
+  <details id="calendar">
+    <summary>重庆 40% · 成都 60%　｜　看七天安排与抢票日历</summary>
+    <p><b>1/26–28 上午 · 重庆</b>　抵达吃火锅，次日小面、豆花饭，下午喝茶，夜景只看一处。第三天吃完早饭再换城。</p>
+    <p><b>1/28 下午–2/1 · 成都</b>　入住休息。29 日人民公园和成博，30 日西岭雪山或室内玩雪，31 日自由选玉林、熊猫或彻底休息，2 月 1 日返程。</p>
+    <p><b>火车票</b>　按含当天 15 天推算，1/12 买去程，1/14 看换城票，1/15–17 准备返程，1/18 买 2/1，1/19 买 2/2。<a href="https://hzfw.12306.cn/zgzfw/resources/h5/qssjcx-h5.html" target="_blank" rel="noopener">12306 核起售时间 ↗</a></p>
+  </details>
+
+  <section id="pick">
+    <div class="bar">
+      <div class="row">
+        <div class="row">
+          <select id="who" aria-label="选择姓名"><option value="">选名字</option></select>
+          <b id="count">0 / 40</b>
+          <span id="syncStatus" class="badge ok">已同步</span>
+        </div>
+        <div class="row">
+          <button id="locBtn" title="获取定位以支持高德/百度路线规划">定位</button>
+          <button id="addSpotBtn" class="primary">+ 新增景点</button>
+          <button id="left">找未填</button>
+        </div>
+      </div>
+      <progress value="0" max="40"></progress>
+      <div class="row" id="cities">
+        <div class="row">
+          <button id="cq" data-city="0" class="active">重庆</button>
+          <button id="cd" data-city="1">成都</button>
+          <button id="extras" data-city="2">吃喝与雪</button>
+        </div>
+        <small class="dim">1 跳过　2 兴趣小　3 顺路　4 想去　5 专程去</small>
+      </div>
+      <p id="notice" role="status"></p>
+    </div>
+
+    <div class="dim note">选好名字直接点击分数，自动实时同步到服务器。点照片放大，点「编辑」可换图或改备注，点「高德 / 百度」直接查位置或导航。</div>
+    <div id="filters">
+      <button data-filter="全部" class="active">全部</button>
+      <button data-filter="轻">少走路</button>
+      <button data-filter="未填">未填</button>
+      <button data-filter="高分">我的 4–5 分</button>
+      <input type="search" id="search" placeholder="搜本城地点或片区" aria-label="搜索">
+    </div>
+
+    <div id="special" hidden>
+      <h2>四川玩雪 · 两个方案选其一</h2>
+      <p class="note">想看山景选西岭，只想玩雪看室内场。先问想去的人，允许分头行动。<a href="https://www.xiling.cn/website/survey/dynamic/detail?id=1888" target="_blank" rel="noopener">西岭景区问答</a> · <a href="https://feng.ifeng.com/c/8yx95GRqbP5" target="_blank" rel="noopener">室内娱雪区</a></p>
+    </div>
+    <div class="grid" id="list"></div>
+    <div id="food" hidden>
+      <h2>重庆先挑吃的，再选顺路的景</h2>
+      <p class="dim">餐厅按住处与等位时间临场挑，也可点上方「+ 新增景点」补充想吃的店。</p>
+      <div id="meals"></div>
+    </div>
+  </section>
+
+  <section id="atlasPage" hidden>
+    <h2>沿片区挑一到两件事</h2>
+    <p class="dim note">相对方位示意，远郊单列。点击片区看地点及高德/百度地图，已实时接入四人汇总均分。</p>
+    <div class="row">
+      <button data-m="0" class="active">重庆</button>
+      <button data-m="1">成都和玩雪</button>
+      <select id="scope" aria-label="地图显示分数">
+        <option value="all">四人均分（实时）</option>
+        <option value="solo">我的个人票</option>
+      </select>
+    </div>
+    <p id="scopeTip" class="dim note"></p>
+    <div id="atlas">
+      <div class="region" id="map"></div>
+      <div id="area"></div>
+    </div>
+  </section>
+
+  <section id="group" hidden>
+    <h2>四人实时汇总</h2>
+    <p class="dim">数据自动汇总，无需复制选票。橙色行表示同时有人给 1 分和 5 分（分歧待聊）。</p>
+    <div id="memberProgress" class="member-pills"></div>
+    <div class="row" style="margin:12px 0">
+      <button id="refreshBtn">立即刷新</button>
+      <button id="mapAll">到地图看共识</button>
+      <button id="exportXlsx" class="primary">导出 Excel (.xlsx)</button>
+      <button id="exportMd">导出 Markdown (.md)</button>
+      <button id="exportPdf">导出 PDF</button>
+      <button id="copyAll">复制 Obsidian 表格</button>
+    </div>
+    <p id="warn" role="alert"></p>
+    <div class="frame" id="results"></div>
+
+    <h2>成员个人偏好（自动同步）</h2>
+    <div class="frame">
+      <table class="pref-table">
+        <thead>
+          <tr><th>成员</th><th>最舍不得删的编号和原因</th><th>最早起床</th><th>步行/台阶上限</th><th>可接受单程车程</th></tr>
+        </thead>
+        <tbody id="prefBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="budget" hidden>
+    <h2>四人预算（实时同步）</h2>
+    <p class="dim">输入四人合计金额（元），自动保存并同步给所有人。</p>
+    <div class="totals" id="totals"></div>
+    <label>备用金占总预算
+      <select id="buffer">
+        <option value="15">15%</option>
+        <option value="20">20%</option>
+      </select>
+    </label>
+    <table>
+      <thead><tr><th>项目</th><th>计划合计</th><th>实际合计</th></tr></thead>
+      <tbody id="costs"></tbody>
+    </table>
+    <p class="note" id="balance"></p>
+    <div class="row">
+      <button id="copyMoney">复制预算到 Obsidian</button>
+      <button id="exportBudgetPdf">打印 / 导出 PDF</button>
+    </div>
+  </section>
+
+  <section id="printOnly"></section>
+
+  <footer>所有打分、新增景点、上传图片与预算均实时保存在服务器。支持一键导出 Excel / Markdown / PDF。</footer>
+
+  <dialog id="pop">
+    <div class="row"><h3 id="popTitle"></h3><button id="closePop">关闭</button></div>
+    <div id="popContent"></div>
+  </dialog>
+
+  <dialog id="itemModal">
+    <div class="row"><h3 id="modalTitle">新增景点</h3><button id="closeModal">关闭</button></div>
+    <form id="itemForm">
+      <input type="hidden" name="editId" id="editId">
+      <div class="form-grid">
+        <label>所属分类
+          <select name="city" id="fCity">
+            <option value="0">重庆</option>
+            <option value="1">成都</option>
+            <option value="2">吃喝与雪</option>
+          </select>
+        </label>
+        <label>类型
+          <select name="kind" id="fKind">
+            <option value="spot">景点</option>
+            <option value="meal">吃喝</option>
+            <option value="snow">玩雪</option>
+          </select>
+        </label>
+        <label>地点名称 *
+          <input name="name" id="fName" required placeholder="例如：白象居 / 某火锅店">
+        </label>
+        <label>所属片区
+          <input name="group" id="fGroup" placeholder="例如：解放碑 / 玉林 / 新增备选">
+        </label>
+        <label>体力标签
+          <select name="level" id="fLevel">
+            <option value="轻">少走路</option>
+            <option value="中">需步行</option>
+            <option value="高">坡坎多</option>
+            <option value="远">远郊专程</option>
+          </select>
+        </label>
+        <label>地图搜索词 (POI)
+          <input name="poi" id="fPoi" placeholder="用于高德/百度导航搜索">
+        </label>
+        <label class="full">到了想做什么（推荐理由）
+          <input name="why" id="fWhy" placeholder="一句话说明体验亮点">
+        </label>
+        <label class="full">实用备注
+          <input name="note" id="fNote" placeholder="交通、预约、营业时间等">
+        </label>
+        <label>攻略链接（可选）
+          <input name="video" id="fVideo" placeholder="https://...">
+        </label>
+        <label>推荐人 / 出处
+          <input name="by" id="fBy" placeholder="例如：巫师 / B站某博主">
+        </label>
+        <label class="full">上传实景图（自动压缩，可选）
+          <input type="file" id="fPhoto" accept="image/*">
+          <img id="fPreview" class="preview-img" alt="预览">
+        </label>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:12px">
+        <button type="button" id="deleteItemBtn" class="danger" hidden>删除该自定义地点</button>
+        <div class="row" style="margin-left:auto">
+          <button type="button" id="cancelModal">取消</button>
+          <button type="submit" class="primary" id="saveItemBtn">保存</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 const upstream = 'https://cqcd-vote-app.vercel.app'
-const site = 'https://replace-vote-host.netlify.app'
+const site = 'https://cqcd-trip-a7e7c5.netlify.app'
 const fail = (status,error) => Response.json({error},{status,headers:{'Cache-Control':'private, no-store'}})
 export default async function vote(request) {
   const url = new URL(request.url)
@@ -17,7 +17,7 @@ export default async function vote(request) {
   if (write) headers.set('Origin',upstream)
   try {
     const result = await fetch(upstream + url.pathname + url.search, {
-      method, headers, body:write ? request.body : undefined, redirect:'manual'
+      method, headers, duplex:"half", body:write ? request.body : undefined, redirect:'manual'
     })
     if (result.status >= 300 && result.status < 400 && result.status !== 304) return fail(502,'上游重定向异常')
     const out = new Headers({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"})
@@ -33,3 +33,4 @@ export default async function vote(request) {
     return new Response(result.body,{status:result.status, headers:out})
   } catch { return fail(502,'服务超时，请刷新重试') }
 }
+export const config = { path: ['/api/*','/images/*','/uploads/*'] }

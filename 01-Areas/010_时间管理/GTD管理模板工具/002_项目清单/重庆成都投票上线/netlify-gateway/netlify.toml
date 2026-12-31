@@ -1,12 +1,4 @@
 [build]
 publish = "public"
-
-[[edge_functions]]
-path = "/api/*"
-function = "vote"
-[[edge_functions]]
-path = "/images/*"
-function = "vote"
-[[edge_functions]]
-path = "/uploads/*"
-function = "vote"
+functions = "functions"
+command = "node --check functions/vote.mjs"

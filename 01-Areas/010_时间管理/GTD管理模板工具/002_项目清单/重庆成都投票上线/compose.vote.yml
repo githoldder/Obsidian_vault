@@ -1,0 +1,36 @@
+services:
+  cqcd-vote-app:
+    build: .
+    image: cqcd-vote-local:release1
+    container_name: cqcd-vote-app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: "1.0"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      ALLOWED_ORIGIN: "https://${VOTE_DOMAIN:?Set VOTE_DOMAIN}"
+    volumes:
+      - ./data:/app/data
+      - ./public/uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/auth/me').then(async r=>{if(!r.ok||(await r.json()).authenticated!==false)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - caddy_net
+
+networks:
+  caddy_net:
+    external: true
+    name: docker_default

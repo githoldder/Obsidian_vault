@@ -1,0 +1,11 @@
+# BEGIN cqcd-vote
+http://vote.example.com {
+	redir https://vote.example.com{uri} 308
+}
+
+https://vote.example.com {
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	reverse_proxy cqcd-vote-app:3000
+}
+# END cqcd-vote

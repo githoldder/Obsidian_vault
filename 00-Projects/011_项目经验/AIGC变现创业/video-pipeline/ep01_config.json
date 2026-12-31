@@ -1,0 +1,103 @@
+{
+  "episode_id": "EP01",
+  "title": "生活防崩溃系统",
+  "subtitle_tag": "SYS.ARCH // LIFE_OS v1.0",
+  "voice": "Tingting",
+  "speech_rate": 225,
+  "output_dir": "output/ep01",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "crash",
+      "audio_file": null,
+      "sfx": "alert",
+      "badge": "01 / SYSTEM FAILURE",
+      "headline": "待办清单越写越焦虑？",
+      "highlight_words": ["待办清单", "焦虑", "躺平"],
+      "narration": "为什么你写了一堆待办清单，最后还是焦虑到躺平？",
+      "captions": [
+        "为什么你写了一堆待办清单，",
+        "最后还是焦虑到躺平？"
+      ]
+    },
+    {
+      "id": "s2",
+      "type": "compare",
+      "audio_file": null,
+      "sfx": "swoosh",
+      "badge": "02 / ARCHITECTURE SHIFT",
+      "headline": "记事本 vs 防崩溃架构",
+      "highlight_words": ["架构思维", "防崩溃系统"],
+      "narration": "因为大多数人都在用记事本管生活，而我用程序员的架构思维，给自己的生活写了一套防崩溃系统。",
+      "captions": [
+        "因为大多数人都在用记事本管生活，",
+        "而我用程序员的架构思维，",
+        "给生活写了一套防崩溃系统。"
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "para",
+      "audio_file": null,
+      "sfx": "chime",
+      "badge": "LAYER 01 / READ-WRITE SPLIT",
+      "headline": "第一层：读写分离（PARA）",
+      "highlight_words": ["读写分离", "外置硬盘", "信息过载"],
+      "narration": "第一层，读写分离。把所有事情按行动、领域、资料、归档四层拆开。脑子只负责处理当下正在跑的项目，其余全扔进外置硬盘，彻底消除信息过载。",
+      "captions": [
+        "第一层，读写分离。",
+        "按行动、领域、资料、归档四层拆开。",
+        "脑子只跑当前项目，其余扔进外置硬盘，",
+        "彻底消除信息过载。"
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "queue",
+      "audio_file": null,
+      "sfx": "chime",
+      "badge": "LAYER 02 / MESSAGE QUEUE",
+      "headline": "第二层：消息队列（GTD）",
+      "highlight_words": ["消息队列", "收集箱", "并发阻塞"],
+      "narration": "第二层，消息队列。灵感和杂事来了别立刻打断自己，先统一丢进收集箱缓冲，每天只出队三个最关键的任务，防止大脑并发阻塞。",
+      "captions": [
+        "第二层，消息队列。",
+        "灵感和杂事别立刻打断自己，",
+        "先丢进收集箱缓冲，",
+        "每天只出队3个核心任务，防止并发阻塞。"
+      ]
+    },
+    {
+      "id": "s5",
+      "type": "sop",
+      "audio_file": null,
+      "sfx": "chime",
+      "badge": "LAYER 03 / AUTOMATION SOP",
+      "headline": "第三层：自动化工作流 + AI",
+      "highlight_words": ["标准工作流", "AI智能体", "高价值决策"],
+      "narration": "第三层，把高频动作写成脚本。把学习、复盘、写作全沉淀成标准工作流，再用 AI 智能体接管重复劳动，把精力全留给高价值决策。",
+      "captions": [
+        "第三层，把高频动作写成脚本。",
+        "学习、复盘、写作沉淀成标准工作流，",
+        "用AI智能体接管重复劳动，",
+        "把精力留给高价值决策。"
+      ]
+    },
+    {
+      "id": "s6",
+      "type": "healthy",
+      "audio_file": null,
+      "sfx": "success",
+      "badge": "SYSTEM HEALTHY // 99.8%",
+      "headline": "靠系统托底，不靠意志力硬扛",
+      "highlight_words": ["系统托底", "收藏", "系统"],
+      "narration": "真正的高手从不靠意志力硬扛，而是靠系统托底。先收藏，评论区扣系统，我把这套自用的生活架构模板发给你。",
+      "captions": [
+        "真正的高手从不靠意志力硬扛，",
+        "而是靠系统托底。",
+        "先收藏，评论区扣「系统」，",
+        "这套自用生活架构模板发给你。"
+      ]
+    }
+  ]
+}

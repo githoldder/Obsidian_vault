@@ -1,0 +1,6 @@
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s1.wav'
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s2.wav'
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s3.wav'
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s4.wav'
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s5.wav'
+file '/Users/caolei/Desktop/Obsidian_root/00-Projects/011_项目经验/AIGC变现创业/video-pipeline/output/ep01/tmp_audio/s6.wav'

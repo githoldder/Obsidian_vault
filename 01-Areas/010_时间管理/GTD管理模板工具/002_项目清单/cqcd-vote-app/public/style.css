@@ -24,14 +24,19 @@ details,.box{background:#edf2ed;border-radius:12px;padding:13px 18px;margin-bott
 details p{margin-top:9px;font-size:15px}
 summary{font-weight:650}
 details[open] summary{margin-bottom:8px}
+.login-wrap{min-height:86dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:min(400px,100%);background:white;border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.login-card label{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.login-card input,.login-card select,.login-card button{width:100%}
 .bar{position:sticky;top:0;background:var(--paper);z-index:4;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
 .bar .row{justify-content:space-between}
 .bar .row .row{justify-content:flex-start}
 progress{display:block;width:100%;height:6px;accent-color:var(--clay);margin:8px 0}
 #count{font-variant-numeric:tabular-nums}
-.badge{font-size:12px;padding:3px 8px;border-radius:20px;background:var(--tea);color:var(--deep);white-space:nowrap}
+.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--tea);color:var(--deep);white-space:nowrap}
 .badge.ok{background:#daf0e2;color:#115e38}
 .badge.warn{background:#fde8d6;color:#933618}
+.me-pill{font-weight:650;padding:5px 11px;border-radius:9px;background:var(--tea);color:var(--deep);font-size:14px}
 #filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
 #filters button{background:transparent;padding:5px 11px;border-radius:20px;font-size:14px}
 #filters button.active{color:var(--deep);background:var(--tea);border-color:var(--deep)}
@@ -54,8 +59,8 @@ progress{display:block;width:100%;height:6px;accent-color:var(--clay);margin:8px
 .rate{display:flex;gap:6px;margin-top:5px}
 .rate button{flex:1;padding:7px 0;border-color:#d3ded9;font-size:17px}
 .rate button[aria-pressed=true]{background:var(--clay);color:white;border-color:var(--clay)}
-#notice,#warn,.alert{color:var(--clay);font-weight:600}
-#notice:empty,#warn:empty{display:none}
+#notice,#warn,#loginErr,.alert{color:var(--clay);font-weight:600;font-size:14px}
+#notice:empty,#warn:empty,#loginErr:empty{display:none}
 footer{padding-top:15px;margin-top:32px;border-top:1px solid var(--line)}
 dialog{width:min(680px,94vw);max-height:94dvh;background:var(--paper);color:var(--ink);border-radius:15px;border:0;padding:16px;overflow:auto}
 dialog::backdrop{background:#0c221fba}
@@ -75,6 +80,7 @@ tr[data-conflict]{background:#fde8d6}
 #results button{font-size:14px;text-align:left;border:0;padding:0;color:var(--deep);background:transparent;text-decoration:underline}
 #results td.avg{font-weight:bold;color:var(--clay)}
 #budget input,.pref-table input{width:100%;padding:7px 8px;font-size:14px}
+.pref-table input:disabled{background:#f3f6f3;color:var(--muted);cursor:not-allowed}
 #budget input{max-width:155px}
 #budget td:first-child{width:30%}
 .money{font-size:21px;font-weight:bold}
@@ -129,7 +135,7 @@ svg{display:block;width:100%}
 @media print{
   body{background:white;font-size:12px}
   main{max-width:none;padding:0}
-  header nav,#calendar,#pick,#atlasPage,#group,#budget,footer,dialog,.no-print{display:none!important}
+  header nav,#calendar,#pick,#atlasPage,#group,#budget,footer,dialog,.no-print,#loginScreen{display:none!important}
   #printOnly{display:block!important}
   table{font-size:11px;page-break-inside:auto}
   tr{page-break-inside:avoid}

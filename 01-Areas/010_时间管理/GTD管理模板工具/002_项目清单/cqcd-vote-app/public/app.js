@@ -7,13 +7,55 @@ const layout = [
 ];
 
 let state = { members: [], cats: [], items: [], votes: {}, budget: { buffer: 15, values: [] }, preferences: {} };
-let city = 0, filter = '全部', mc = 0, selected = 0, userLoc = null;
-let currentTab = 'pick';
+let me = '', isAdmin = false, csrfToken = '';
+let city = 0, filter = '全部', mc = 0, selected = 0, userLoc = null, currentTab = 'pick';
+let pollTimer = null;
 
 function setSync(text, ok = true) {
   const el = $('syncStatus');
   el.textContent = text;
   el.className = 'badge ' + (ok ? 'ok' : 'warn');
+}
+
+function showLogin(members = []) {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  me = ''; isAdmin = false; csrfToken = '';
+  $('appRoot').hidden = true;
+  $('loginScreen').hidden = false;
+  if (members.length && $('loginMember').options.length === 0) {
+    members.forEach(m => $('loginMember').add(new Option(m, m)));
+  }
+  $('loginSecret').value = '';
+}
+
+function showApp() {
+  $('loginScreen').hidden = true;
+  $('appRoot').hidden = false;
+  $('meBadge').textContent = `当前：${me}${isAdmin ? '（组织者）' : ''}`;
+  if (!pollTimer) pollTimer = setInterval(() => fetchState(true), 15000);
+}
+
+async function apiFetch(url, options = {}) {
+  const opts = { ...options, credentials: 'same-origin', headers: { ...(options.headers || {}) } };
+  const method = (opts.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'DELETE'].includes(method) && csrfToken) {
+    opts.headers['X-CSRF-Token'] = csrfToken;
+  }
+  const res = await fetch(url, opts);
+  if (res.status === 401 && url !== '/api/auth/login') {
+    const info = await fetch('/api/auth/me').then(r => r.json()).catch(() => ({}));
+    showLogin(info.members || state.members);
+    throw new Error('会话已过期，请重新登录');
+  }
+  return res;
+}
+
+function safeHref(url) {
+  if (!url) return '';
+  try {
+    const u = new URL(url, location.origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.toString() : '';
+  } catch { return ''; }
 }
 
 function cityNameOf(item) {
@@ -28,7 +70,7 @@ function amapUrl(item) {
   if (userLoc) {
     return `https://uri.amap.com/navigation?from=${userLoc.lng},${userLoc.lat},我的位置&to=,,${encodeURIComponent(poi)}&mode=bus&src=cqcd&callnative=1`;
   }
-  return item.map || `https://uri.amap.com/search?keyword=${encodeURIComponent(poi)}&city=${encodeURIComponent(cn)}&view=map&callnative=1`;
+  return safeHref(item.map) || `https://uri.amap.com/search?keyword=${encodeURIComponent(poi)}&city=${encodeURIComponent(cn)}&view=map&callnative=1`;
 }
 
 function baiduUrl(item) {
@@ -41,13 +83,17 @@ function baiduUrl(item) {
 }
 
 function link(url, t) {
-  if (!url) return '';
-  return `<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(t)} ↗</a>`;
+  const clean = safeHref(url);
+  if (!clean) return '';
+  return `<a target="_blank" rel="noopener noreferrer" href="${esc(clean)}">${esc(t)} ↗</a>`;
 }
 
 function myVotes() {
-  const who = $('who').value;
-  return (who && state.votes[who]) ? state.votes[who] : {};
+  return (me && state.votes[me]) ? state.votes[me] : {};
+}
+
+function canEditItem(it) {
+  return isAdmin || (Boolean(it.is_custom) && it.created_by === me);
 }
 
 function getSummary() {
@@ -84,7 +130,7 @@ function rateHtml(item) {
 function cardHtml(r) {
   const img = r.photo
     ? `<img loading="lazy" alt="${esc(r.name)}" src="${esc(r.photo)}">`
-    : `<div class="placeholder">暂无实景图 · 点编辑上传</div>`;
+    : `<div class="placeholder">暂无实景图</div>`;
   const vid = r.video ? link(r.video, (r.by || '攻略')) : `<span class="dim">${esc(r.by || '')}</span>`;
   return `
     <article class="card" id="item-${esc(r.id)}">
@@ -104,7 +150,7 @@ function cardHtml(r) {
           <div class="map-links">
             ${link(amapUrl(r), '高德')}
             ${link(baiduUrl(r), '百度')}
-            <button class="edit-btn" data-edit="${esc(r.id)}">编辑</button>
+            ${canEditItem(r) ? `<button class="edit-btn" data-edit="${esc(r.id)}">编辑</button>` : ''}
           </div>
         </div>
         ${rateHtml(r)}
@@ -160,7 +206,7 @@ function drawPick() {
             ${m.video ? link(m.video, m.by || '攻略') : ''}
             ${link(amapUrl(m), '高德')}
             ${link(baiduUrl(m), '百度')}
-            <button class="edit-btn" data-edit="${esc(m.id)}">编辑</button>
+            ${canEditItem(m) ? `<button class="edit-btn" data-edit="${esc(m.id)}">编辑</button>` : ''}
           </div>
         </div>
         <p class="dim" style="margin:6px 0">${esc(m.why)}</p>
@@ -186,7 +232,7 @@ function drawAtlas() {
 
   $('scopeTip').textContent = isAll
     ? '当前显示四人实时均分（按已打分人数计算）。'
-    : ($('who').value ? `正在看 ${$('who').value} 的个人票，可在右侧直接打分。` : '请先在「看图打分」选择姓名。');
+    : `正在看 ${me} 的个人票，可在右侧直接打分。`;
 
   document.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('active', +b.dataset.m === mc));
   const lines = mc
@@ -210,7 +256,7 @@ function drawAtlas() {
         <div><b>${esc(r.id)} ${esc(r.name)}</b><br>${label[r.level] || r.level} · ${valOf(r) || '—'} 分</div>
       </div>
       <p>${esc(r.note || r.why)}</p>
-      ${!isAll && $('who').value ? rateHtml(r) : ''}
+      ${!isAll ? rateHtml(r) : ''}
       <div class="row note">
         <button data-open="${esc(r.id)}">查看卡片</button>
         ${link(amapUrl(r), '高德')}
@@ -239,12 +285,13 @@ function drawGroup() {
 
   $('prefBody').innerHTML = state.members.map(m => {
     const p = state.preferences[m] || {};
+    const dis = m === me ? '' : 'disabled';
     return `<tr data-pref-member="${esc(m)}">
-      <td><b>${esc(m)}</b></td>
-      <td><input data-pf="must_keep" value="${esc(p.must_keep || '')}" placeholder="如：渝18 交通茶馆"></td>
-      <td><input data-pf="wake_time" value="${esc(p.wake_time || '')}" placeholder="如：9:00"></td>
-      <td><input data-pf="walk_limit" value="${esc(p.walk_limit || '')}" placeholder="如：1万步"></td>
-      <td><input data-pf="ride_limit" value="${esc(p.ride_limit || '')}" placeholder="如：2小时"></td>
+      <td><b>${esc(m)}${m === me ? '（我）' : ''}</b></td>
+      <td><input ${dis} data-pf="must_keep" value="${esc(p.must_keep || '')}" placeholder="如：渝18 交通茶馆"></td>
+      <td><input ${dis} data-pf="wake_time" value="${esc(p.wake_time || '')}" placeholder="如：9:00"></td>
+      <td><input ${dis} data-pf="walk_limit" value="${esc(p.walk_limit || '')}" placeholder="如：1万步"></td>
+      <td><input ${dis} data-pf="ride_limit" value="${esc(p.ride_limit || '')}" placeholder="如：2小时"></td>
     </tr>`;
   }).join('');
 }
@@ -325,11 +372,6 @@ function buildPrintHtml() {
 }
 
 function renderAll() {
-  if (!$('who').options.length || $('who').options.length === 1) {
-    state.members.forEach(m => $('who').add(new Option(m, m)));
-    const saved = localStorage.getItem('cqcd-who');
-    if (saved && state.members.includes(saved)) $('who').value = saved;
-  }
   drawPick();
   if (currentTab === 'atlasPage') drawAtlas();
   if (currentTab === 'group') drawGroup();
@@ -337,45 +379,41 @@ function renderAll() {
 }
 
 async function fetchState(silent = false) {
+  if (!me) return;
   if (!silent) setSync('同步中...', true);
   try {
-    const res = await fetch('/api/state');
+    const res = await apiFetch('/api/state');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     state = await res.json();
     renderAll();
     setSync('已同步', true);
-  } catch (e) {
+  } catch {
     setSync('同步失败', false);
   }
 }
 
 async function submitVote(itemId, score) {
-  const member = $('who').value;
-  if (!member) {
-    $('notice').textContent = '请先在上方选名字。';
-    $('who').focus();
-    return;
-  }
+  if (!me) return;
   $('notice').textContent = '';
-  if (!state.votes[member]) state.votes[member] = {};
-  const prev = state.votes[member][itemId] || 0;
+  if (!state.votes[me]) state.votes[me] = {};
+  const prev = state.votes[me][itemId] || 0;
   const next = prev === score ? 0 : score;
-  if (next === 0) delete state.votes[member][itemId];
-  else state.votes[member][itemId] = next;
+  if (next === 0) delete state.votes[me][itemId];
+  else state.votes[me][itemId] = next;
 
   renderAll();
   setSync('保存中...', true);
   try {
-    const res = await fetch('/api/votes', {
+    const res = await apiFetch('/api/votes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ member, item_id: itemId, score: next })
+      body: JSON.stringify({ item_id: itemId, score: next })
     });
     if (!res.ok) throw new Error();
     setSync('已同步', true);
   } catch {
-    if (prev === 0) delete state.votes[member][itemId];
-    else state.votes[member][itemId] = prev;
+    if (prev === 0) delete state.votes[me][itemId];
+    else state.votes[me][itemId] = prev;
     renderAll();
     setSync('保存失败', false);
   }
@@ -390,7 +428,7 @@ function showPhoto(id) {
     <p>${esc(r.why)}</p>
     <p class="dim">${esc(r.note)}</p>
     <p>${r.video ? link(r.video, `${r.by || '攻略'} · ${r.title || r.name}`) : ''}</p>
-    <p class="row" style="justify-content:flex-start">${link(amapUrl(r), '高德地图导航')}　${link(baiduUrl(r), '百度地图导航')}　<button data-edit="${esc(r.id)}">编辑 / 换图</button></p>
+    <p class="row" style="justify-content:flex-start">${link(amapUrl(r), '高德地图导航')}　${link(baiduUrl(r), '百度地图导航')}${canEditItem(r) ? `　<button data-edit="${esc(r.id)}">编辑 / 换图</button>` : ''}</p>
     ${r.source ? `<p class="dim">图源：${link(r.source, r.credit || '查看出处')}</p>` : ''}`;
   $('pop').showModal();
 }
@@ -415,13 +453,13 @@ function openItemModal(editItem = null) {
       $('fPreview').src = editItem.photo;
       $('fPreview').style.display = 'block';
     }
-    $('deleteItemBtn').hidden = !editItem.is_custom;
+    $('deleteItemBtn').hidden = !(editItem.is_custom && canEditItem(editItem));
   } else {
     $('modalTitle').textContent = '新增景点 / 吃喝';
     $('editId').value = '';
     $('fCity').value = String(city);
     $('fKind').value = city === 2 ? 'meal' : 'spot';
-    $('fBy').value = $('who').value || '';
+    $('fBy').value = me;
     $('deleteItemBtn').hidden = true;
   }
   $('itemModal').showModal();
@@ -471,6 +509,39 @@ function openItemCard(itemId) {
   }, 80);
 }
 
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  $('loginBtn').disabled = true;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ member: $('loginMember').value, secret: $('loginSecret').value })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $('loginErr').textContent = data.error || '登录失败';
+      return;
+    }
+    me = data.member;
+    isAdmin = Boolean(data.isAdmin);
+    csrfToken = data.csrfToken;
+    showApp();
+    await fetchState(false);
+  } catch {
+    $('loginErr').textContent = '网络异常，请重试';
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+};
+
+$('logoutBtn').onclick = async () => {
+  try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
+  showLogin(state.members);
+};
+
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -488,11 +559,6 @@ document.addEventListener('click', e => {
   if (d.item && d.n) submitVote(d.item, +d.n);
 });
 
-$('who').onchange = () => {
-  localStorage.setItem('cqcd-who', $('who').value);
-  $('notice').textContent = '';
-  renderAll();
-};
 $('search').oninput = drawPick;
 $('scope').onchange = drawAtlas;
 $('closePop').onclick = () => $('pop').close();
@@ -518,7 +584,7 @@ $('locBtn').onclick = () => {
     userLoc = { lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) };
     $('locBtn').textContent = '已定位';
     $('locBtn').classList.add('active');
-    $('notice').textContent = `已获取当前位置，高德/百度链接将直接规划路线。`;
+    $('notice').textContent = '已获取当前位置，高德/百度链接将直接规划路线。';
     renderAll();
   }, () => {
     $('locBtn').textContent = '定位';
@@ -553,7 +619,7 @@ $('itemForm').onsubmit = async e => {
     const editId = $('editId').value;
     const url = editId ? `/api/items/${encodeURIComponent(editId)}` : '/api/items';
     const method = editId ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, body: fd });
+    const res = await apiFetch(url, { method, body: fd });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '保存失败');
     $('itemModal').close();
@@ -569,7 +635,7 @@ $('itemForm').onsubmit = async e => {
 $('deleteItemBtn').onclick = async () => {
   const id = $('editId').value;
   if (!id || !confirm('确认删除这个自定义地点吗？')) return;
-  const res = await fetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  const res = await apiFetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (res.ok) {
     $('itemModal').close();
     await fetchState(false);
@@ -579,15 +645,14 @@ $('deleteItemBtn').onclick = async () => {
 let prefTimer = null;
 $('prefBody').addEventListener('input', e => {
   const tr = e.target.closest('tr[data-pref-member]');
-  if (!tr) return;
-  const member = tr.dataset.prefMember;
-  const payload = { member };
+  if (!tr || tr.dataset.prefMember !== me) return;
+  const payload = {};
   tr.querySelectorAll('input[data-pf]').forEach(inp => { payload[inp.dataset.pf] = inp.value; });
-  state.preferences[member] = payload;
+  state.preferences[me] = payload;
   clearTimeout(prefTimer);
   setSync('保存中...', true);
   prefTimer = setTimeout(async () => {
-    await fetch('/api/preferences', {
+    await apiFetch('/api/preferences', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -606,7 +671,7 @@ function saveBudget() {
   clearTimeout(budgetTimer);
   setSync('保存中...', true);
   budgetTimer = setTimeout(async () => {
-    await fetch('/api/budget', {
+    await apiFetch('/api/budget', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ buffer, values })
@@ -622,7 +687,7 @@ $('exportMd').onclick = () => { location.href = '/api/export/markdown'; };
 $('exportPdf').onclick = $('exportBudgetPdf').onclick = () => { buildPrintHtml(); window.print(); };
 
 $('copyAll').onclick = async () => {
-  const res = await fetch('/api/export/markdown');
+  const res = await apiFetch('/api/export/markdown');
   const text = await res.text();
   await navigator.clipboard.writeText(text);
   $('copyAll').textContent = '已复制 Markdown';
@@ -630,7 +695,7 @@ $('copyAll').onclick = async () => {
 };
 
 $('copyMoney').onclick = async () => {
-  const res = await fetch('/api/export/markdown');
+  const res = await apiFetch('/api/export/markdown');
   const text = await res.text();
   const idx = text.indexOf('## 三、四人预算');
   await navigator.clipboard.writeText(idx >= 0 ? text.slice(idx) : text);
@@ -638,5 +703,19 @@ $('copyMoney').onclick = async () => {
   setTimeout(() => { $('copyMoney').textContent = '复制预算到 Obsidian'; }, 2000);
 };
 
-fetchState(false);
-setInterval(() => fetchState(true), 15000);
+(async function boot() {
+  try {
+    const info = await fetch('/api/auth/me', { credentials: 'same-origin' }).then(r => r.json());
+    if (info.authenticated) {
+      me = info.member;
+      isAdmin = Boolean(info.isAdmin);
+      csrfToken = info.csrfToken;
+      showApp();
+      await fetchState(false);
+    } else {
+      showLogin(info.members || []);
+    }
+  } catch {
+    showLogin(['巫师', '乐子', '战神', '刺客']);
+  }
+})();

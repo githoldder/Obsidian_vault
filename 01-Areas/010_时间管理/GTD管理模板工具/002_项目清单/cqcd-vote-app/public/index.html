@@ -8,10 +8,28 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main>
+<section id="loginScreen" class="login-wrap" hidden>
+  <form id="loginForm" class="login-card">
+    <div>
+      <p class="eyebrow">2027.01.26 — 02.01　/　四人冬游</p>
+      <h2>成员身份验证</h2>
+    </div>
+    <p class="dim">请选择你的名字并输入私发给你的专属口令。投票身份由登录会话自动锁定。</p>
+    <label>成员
+      <select id="loginMember" required></select>
+    </label>
+    <label>专属口令
+      <input id="loginSecret" type="password" autocomplete="current-password" required placeholder="输入你的专属口令">
+    </label>
+    <p id="loginErr" role="alert"></p>
+    <button type="submit" class="primary" id="loginBtn">登录进入投票</button>
+  </form>
+</section>
+
+<main id="appRoot" hidden>
   <header>
     <div>
-      <p class="eyebrow">2027.01.26 — 02.01　/　四人冬游 · 实时同步版</p>
+      <p class="eyebrow">2027.01.26 — 02.01　/　四人冬游 · 安全同步版</p>
       <h1>重庆吃好，成都慢逛</h1>
     </div>
     <nav id="menu">
@@ -33,7 +51,7 @@
     <div class="bar">
       <div class="row">
         <div class="row">
-          <select id="who" aria-label="选择姓名"><option value="">选名字</option></select>
+          <span id="meBadge" class="me-pill"></span>
           <b id="count">0 / 40</b>
           <span id="syncStatus" class="badge ok">已同步</span>
         </div>
@@ -41,6 +59,7 @@
           <button id="locBtn" title="获取定位以支持高德/百度路线规划">定位</button>
           <button id="addSpotBtn" class="primary">+ 新增景点</button>
           <button id="left">找未填</button>
+          <button id="logoutBtn">退出</button>
         </div>
       </div>
       <progress value="0" max="40"></progress>
@@ -55,7 +74,7 @@
       <p id="notice" role="status"></p>
     </div>
 
-    <div class="dim note">选好名字直接点击分数，自动实时同步到服务器。点照片放大，点「编辑」可换图或改备注，点「高德 / 百度」直接查位置或导航。</div>
+    <div class="dim note">当前打分自动绑定你的登录身份并实时同步。点照片放大，点「高德 / 百度」查位置或导航。</div>
     <div id="filters">
       <button data-filter="全部" class="active">全部</button>
       <button data-filter="轻">少走路</button>
@@ -109,7 +128,7 @@
     <p id="warn" role="alert"></p>
     <div class="frame" id="results"></div>
 
-    <h2>成员个人偏好（自动同步）</h2>
+    <h2>成员个人偏好（仅可修改本人行）</h2>
     <div class="frame">
       <table class="pref-table">
         <thead>
@@ -192,13 +211,13 @@
         <label class="full">实用备注
           <input name="note" id="fNote" placeholder="交通、预约、营业时间等">
         </label>
-        <label>攻略链接（可选）
+        <label>攻略链接（仅 http/https）
           <input name="video" id="fVideo" placeholder="https://...">
         </label>
         <label>推荐人 / 出处
           <input name="by" id="fBy" placeholder="例如：巫师 / B站某博主">
         </label>
-        <label class="full">上传实景图（自动压缩，可选）
+        <label class="full">上传实景图（自动压缩，≤5MB，可选）
           <input type="file" id="fPhoto" accept="image/*">
           <img id="fPreview" class="preview-img" alt="预览">
         </label>

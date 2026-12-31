@@ -1,0 +1,23 @@
+services:
+  cqcd-vote-app:
+    build: .
+    container_name: cqcd-vote-app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      ALLOWED_ORIGIN: "https://101.34.72.227"
+    volumes:
+      - ./data:/app/data
+      - ./public/uploads:/app/public/uploads
+    # 不向宿主机映射 3000 端口；接入现有 Caddy 所在 Docker 网络后由 Caddy 反代到 cqcd-vote-app:3000
+    networks:
+      - caddy_net
+
+networks:
+  caddy_net:
+    external: true
+    name: ${CADDY_NETWORK:-caddy_default}

@@ -1,6 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const ExcelJS = require('exceljs');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -273,10 +272,28 @@ app.get('/uploads/:filename', safe(requireAuth), safe(async (req, res) => {
   res.send(data.buffer);
 }));
 
-app.use('/images', safe(requireAuth), express.static(IMAGE_DIR, { fallthrough: false }));
-app.get('/', (_, res) => res.sendFile(path.join(ROOT, 'public', 'index.html')));
+app.use('/images', safe(requireAuth), express.static(IMAGE_DIR, { fallthrough: false, setHeaders: res => {
+  res.setHeader('Cache-Control','private, max-age=3600');
+  res.setHeader('Vary','Cookie');
+} }));
+app.get('/', (_, res) => {
+  // Only the public shell is shared. No session data or member state in HTML.
+  res.setHeader('Cache-Control','public, max-age=0, must-revalidate');
+  res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=3600');
+  res.sendFile(path.join(ROOT, 'public', 'index.html'));
+});
 app.get('/style.css', (_, res) => res.sendFile(path.join(ROOT, 'public', 'style.css')));
 app.get('/app.js', (_, res) => res.sendFile(path.join(ROOT, 'public', 'app.js')));
+
+async function initialState(req, member) {
+  if (req.query.initial !== '1') return undefined;
+  try {
+    return { ...await store.getFullState(), me: member, isAdmin: member === ADMIN_MEMBER };
+  } catch {
+    // Let the client retry via the normal state endpoint.
+    return undefined;
+  }
+}
 
 app.get('/api/auth/me', safe(async (req, res) => {
   const sess = await getSession(req);
@@ -285,7 +302,8 @@ app.get('/api/auth/me', safe(async (req, res) => {
     authenticated: true,
     member: sess.member,
     isAdmin: sess.member === ADMIN_MEMBER,
-    csrfToken: sess.csrf_token
+    csrfToken: sess.csrf_token,
+    initial: await initialState(req, sess.member)
   });
 }));
 
@@ -296,12 +314,14 @@ app.post('/api/auth/login', safe(async (req, res) => {
   const secret = String(req.body?.secret || '');
   const windowMs = 15 * 60 * 1000;
 
-  const ipCheck = await store.checkLoginLimit(`ip:${ip}`, 10, windowMs);
+  const [ipCheck,memCheck] = await Promise.all([
+    store.checkLoginLimit(`ip:${ip}`, 10, windowMs),
+    store.checkLoginLimit(`m:${member || '_empty_'}`, 5, windowMs)
+  ]);
   if (!ipCheck.ok) {
     res.setHeader('Retry-After', String(ipCheck.retrySec));
     return res.status(429).json({ error: '尝试次数过多，请稍后再试' });
   }
-  const memCheck = await store.checkLoginLimit(`m:${member || '_empty_'}`, 5, windowMs);
   if (!memCheck.ok) {
     res.setHeader('Retry-After', String(memCheck.retrySec));
     return res.status(429).json({ error: '尝试次数过多，请稍后再试' });
@@ -313,22 +333,24 @@ app.post('/api/auth/login', safe(async (req, res) => {
     return res.status(401).json({ error: '成员或凭据错误' });
   }
 
-  await store.resetLoginLimit(`ip:${ip}`);
-  await store.resetLoginLimit(`m:${member}`);
+
 
   const sid = crypto.randomBytes(32).toString('base64url');
   const csrfToken = crypto.randomBytes(32).toString('base64url');
   const now = Date.now();
-  await store.createSession({
+  await Promise.all([
+    store.resetLoginLimit(`ip:${ip}`),
+    store.resetLoginLimit(`m:${member}`),
+    store.createSession({
     sid_hash: sha256Hex(sid),
     member,
     csrf_token: csrfToken,
     expires_at: now + SESSION_TTL_MS,
     created_at: now
-  });
+  })]);
 
   setSessionCookie(res, sid);
-  res.json({ ok: true, member, isAdmin: member === ADMIN_MEMBER, csrfToken });
+  res.json({ ok: true, member, isAdmin: member === ADMIN_MEMBER, csrfToken, initial: await initialState(req, member) });
 }));
 
 app.post('/api/auth/logout', safe(requireAuth), requireCsrf, safe(async (req, res) => {
@@ -591,6 +613,7 @@ app.get('/api/export/markdown', safe(requireAuth), safe(async (_, res) => {
 app.get('/api/export/excel', safe(requireAuth), safe(async (_, res) => {
   const state = await store.getFullState();
   const rows = buildSummary(state);
+  const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = '重庆成都四人投票系统';
 

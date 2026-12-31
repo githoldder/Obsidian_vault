@@ -256,7 +256,7 @@ function drawAtlas() {
   $('area').innerHTML = `<h3>${cur[3]}</h3>` + list.map(r => `
     <div class="place">
       <div class="row">
-        ${r.photo ? `<img alt="${esc(r.name)}" src="${esc(r.photo)}">` : ''}
+        ${r.photo ? `<img loading="lazy" decoding="async" alt="${esc(r.name)}" src="${esc(r.photo)}">` : ''}
         <div><b>${esc(r.id)} ${esc(r.name)}</b><br>${label[r.level] || r.level} · ${valOf(r) || '—'} 分</div>
       </div>
       <p>${esc(r.note || r.why)}</p>
@@ -531,7 +531,7 @@ $('loginForm').onsubmit = async e => {
   $('loginErr').textContent = '';
   $('loginBtn').disabled = true;
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch('/api/auth/login?initial=1', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -545,8 +545,7 @@ $('loginForm').onsubmit = async e => {
     me = data.member;
     isAdmin = Boolean(data.isAdmin);
     csrfToken = data.csrfToken;
-    showApp();
-    await fetchState(false);
+    await startApp(data.initial);
   } catch {
     $('loginErr').textContent = '网络异常，请重试';
   } finally {
@@ -720,15 +719,22 @@ $('copyMoney').onclick = async () => {
   setTimeout(() => { $('copyMoney').textContent = '复制预算到 Obsidian'; }, 2000);
 };
 
+async function startApp(initial) {
+  showApp();
+  if (!initial || initial.me !== me) return fetchState(false);
+  state = initial;
+  renderAll();
+  setSync('已同步',true);
+}
+
 (async function boot() {
   try {
-    const info = await fetch('/api/auth/me', { credentials: 'same-origin' }).then(r => r.json());
+    const info = await fetch('/api/auth/me?initial=1', { credentials: 'same-origin' }).then(r => r.json());
     if (info.authenticated) {
       me = info.member;
       isAdmin = Boolean(info.isAdmin);
       csrfToken = info.csrfToken;
-      showApp();
-      await fetchState(false);
+      await startApp(info.initial);
     } else {
       showLogin(info.members || []);
     }

@@ -1,0 +1,12 @@
+node_modules
+.env*
+.vercel
+data/app.db*
+data/auth*.json
+public/uploads
+public/images
+*.tar.gz
+Dockerfile
+docker-compose.yml
+deploy.sh
+ecosystem.config.js

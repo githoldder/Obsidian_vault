@@ -6,6 +6,7 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "multer": "^2.0.0"

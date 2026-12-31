@@ -247,7 +247,10 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+const safe = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
 app.use((_, res, next) => {
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Robots-Tag','noindex, nofollow');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -260,7 +263,7 @@ app.use((_, res, next) => {
 
 app.use(express.json({ limit: '512kb' }));
 
-app.get('/uploads/:filename', requireAuth, async (req, res) => {
+app.get('/uploads/:filename', safe(requireAuth), safe(async (req, res) => {
   const name = path.basename(req.params.filename || '');
   if (!/^[a-zA-Z0-9._-]+$/.test(name)) return res.status(400).end();
   const data = await store.readUpload(name);
@@ -268,14 +271,14 @@ app.get('/uploads/:filename', requireAuth, async (req, res) => {
   res.setHeader('Content-Type', data.contentType);
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.send(data.buffer);
-});
+}));
 
-app.use('/images', requireAuth, express.static(IMAGE_DIR, { fallthrough: false }));
+app.use('/images', safe(requireAuth), express.static(IMAGE_DIR, { fallthrough: false }));
 app.get('/', (_, res) => res.sendFile(path.join(ROOT, 'public', 'index.html')));
 app.get('/style.css', (_, res) => res.sendFile(path.join(ROOT, 'public', 'style.css')));
 app.get('/app.js', (_, res) => res.sendFile(path.join(ROOT, 'public', 'app.js')));
 
-app.get('/api/auth/me', async (req, res) => {
+app.get('/api/auth/me', safe(async (req, res) => {
   const sess = await getSession(req);
   if (!sess) return res.json({ authenticated: false, members: MEMBERS });
   res.json({
@@ -284,9 +287,9 @@ app.get('/api/auth/me', async (req, res) => {
     isAdmin: sess.member === ADMIN_MEMBER,
     csrfToken: sess.csrf_token
   });
-});
+}));
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', safe(async (req, res) => {
   if (!checkOrigin(req)) return res.status(403).json({ error: '非法请求来源' });
   const ip = req.ip || 'unknown';
   const member = String(req.body?.member || '').trim();
@@ -326,13 +329,13 @@ app.post('/api/auth/login', async (req, res) => {
 
   setSessionCookie(res, sid);
   res.json({ ok: true, member, isAdmin: member === ADMIN_MEMBER, csrfToken });
-});
+}));
 
-app.post('/api/auth/logout', requireAuth, requireCsrf, async (req, res) => {
+app.post('/api/auth/logout', safe(requireAuth), requireCsrf, safe(async (req, res) => {
   await store.deleteSession(req.session.sid_hash);
   clearSessionCookie(res);
   res.json({ ok: true });
-});
+}));
 
 function buildSummary(state) {
   const bucket = it => (it.city === 0 ? 0 : it.city === 1 ? 1 : it.kind === 'snow' ? 2 : 3);
@@ -346,7 +349,7 @@ function buildSummary(state) {
   }).sort((a, b) => a.bucket - b.bucket || (b.avg ?? -1) - (a.avg ?? -1) || a.item.sort_order - b.item.sort_order);
 }
 
-app.get('/api/state', requireAuth, async (req, res) => {
+app.get('/api/state', safe(requireAuth), safe(async (req, res) => {
   const full = await store.getFullState();
   res.setHeader('Cache-Control', 'no-store');
   res.json({
@@ -354,9 +357,9 @@ app.get('/api/state', requireAuth, async (req, res) => {
     me: req.session.member,
     isAdmin: req.session.member === ADMIN_MEMBER
   });
-});
+}));
 
-app.post('/api/votes', requireAuth, requireCsrf, requireWriteLimit, async (req, res) => {
+app.post('/api/votes', safe(requireAuth), requireCsrf, requireWriteLimit, safe(async (req, res) => {
   const member = req.session.member;
   const { item_id, score } = req.body || {};
   if (!item_id) return res.status(400).json({ error: '无效的地点' });
@@ -369,9 +372,9 @@ app.post('/api/votes', requireAuth, requireCsrf, requireWriteLimit, async (req, 
   }
   await store.setVote(member, String(item_id), n);
   res.json({ ok: true, member });
-});
+}));
 
-app.post('/api/items', requireAuth, requireCsrf, requireWriteLimit, handleUpload, async (req, res) => {
+app.post('/api/items', safe(requireAuth), requireCsrf, requireWriteLimit, safe(handleUpload), safe(async (req, res) => {
   const b = req.body || {};
   const name = String(b.name || '').trim();
   if (!name) {
@@ -430,9 +433,9 @@ app.post('/api/items', requireAuth, requireCsrf, requireWriteLimit, handleUpload
     if (req.uploadedFilename) await store.deleteUpload(req.uploadedFilename);
     res.status(400).json({ error: e.message });
   }
-});
+}));
 
-app.put('/api/items/:id', requireAuth, requireCsrf, requireWriteLimit, handleUpload, async (req, res) => {
+app.put('/api/items/:id', safe(requireAuth), requireCsrf, requireWriteLimit, safe(handleUpload), safe(async (req, res) => {
   const id = req.params.id;
   const old = await store.getItem(id);
   if (!old) {
@@ -483,9 +486,9 @@ app.put('/api/items/:id', requireAuth, requireCsrf, requireWriteLimit, handleUpl
     await store.deleteUpload(path.basename(old.photo));
   }
   res.json({ ok: true });
-});
+}));
 
-app.delete('/api/items/:id', requireAuth, requireCsrf, requireWriteLimit, async (req, res) => {
+app.delete('/api/items/:id', safe(requireAuth), requireCsrf, requireWriteLimit, safe(async (req, res) => {
   const id = req.params.id;
   const row = await store.getItem(id);
   if (!row) return res.status(404).json({ error: '未找到该地点' });
@@ -499,17 +502,17 @@ app.delete('/api/items/:id', requireAuth, requireCsrf, requireWriteLimit, async 
     await store.deleteUpload(path.basename(row.photo));
   }
   res.json({ ok: true });
-});
+}));
 
-app.post('/api/budget', requireAuth, requireCsrf, requireWriteLimit, async (req, res) => {
+app.post('/api/budget', safe(requireAuth), requireCsrf, requireWriteLimit, safe(async (req, res) => {
   const { buffer, values } = req.body || {};
   const buf = Number(buffer) === 20 ? 20 : 15;
   const arr = Array.isArray(values) ? values.slice(0, CATS.length * 2).map(v => String(v ?? '').slice(0, 20)) : [];
   await store.saveBudget(buf, arr);
   res.json({ ok: true });
-});
+}));
 
-app.post('/api/preferences', requireAuth, requireCsrf, requireWriteLimit, async (req, res) => {
+app.post('/api/preferences', safe(requireAuth), requireCsrf, requireWriteLimit, safe(async (req, res) => {
   const member = req.session.member;
   const { must_keep, wake_time, walk_limit, ride_limit } = req.body || {};
   await store.savePreferences(member, {
@@ -519,7 +522,7 @@ app.post('/api/preferences', requireAuth, requireCsrf, requireWriteLimit, async 
     ride_limit: String(ride_limit || '').slice(0, 50)
   });
   res.json({ ok: true, member });
-});
+}));
 
 function buildMarkdown(state) {
   const rows = buildSummary(state);
@@ -578,14 +581,14 @@ function buildMarkdown(state) {
   return lines.join('\n') + '\n';
 }
 
-app.get('/api/export/markdown', requireAuth, async (_, res) => {
+app.get('/api/export/markdown', safe(requireAuth), safe(async (_, res) => {
   const md = buildMarkdown(await store.getFullState());
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('重庆成都旅行投票汇总.md')}`);
   res.send(md);
-});
+}));
 
-app.get('/api/export/excel', requireAuth, async (_, res) => {
+app.get('/api/export/excel', safe(requireAuth), safe(async (_, res) => {
   const state = await store.getFullState();
   const rows = buildSummary(state);
   const wb = new ExcelJS.Workbook();
@@ -676,6 +679,13 @@ app.get('/api/export/excel', requireAuth, async (_, res) => {
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('重庆成都旅行投票汇总.xlsx')}`);
   await wb.xlsx.write(res);
   res.end();
+}));
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const code = err.status === 404 ? 404 : err.status === 400 ? 400 : 503;
+  console.error('request error',req.method,err.name,code);
+  res.status(code).json({error:code === 503 ? '同步暂时失败，请重试' : '请求无效'});
 });
 
 if (require.main === module) {

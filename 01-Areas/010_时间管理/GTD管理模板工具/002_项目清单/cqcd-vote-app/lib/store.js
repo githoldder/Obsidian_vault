@@ -40,13 +40,32 @@ function createBlobStore(seed) {
   const seedById = new Map(seedItems.map(it => [it.id, it]));
 
   async function readJson(pathname, fallback = null) {
-    try {
-      const res = await get(pathname, { access: 'private', useCache: false });
-      if (!res || res.statusCode !== 200 || !res.stream) return fallback;
-      const text = await new Response(res.stream).text();
-      return JSON.parse(text);
-    } catch {
-      return fallback;
+    const res = await get(pathname, { access: 'private', useCache: false });
+    if (res === null) return fallback;
+    if (res.statusCode !== 200 || !res.stream) throw Error('Storage read failed');
+    return new Response(res.stream).json();
+  }
+
+  // Never overwrite a ballot with a stale copy, even across serverless instances.
+  async function updateVote(member, id, score) {
+    const key = 'state/votes/' + hexKey(member) + '.json';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const current = await get(key, {access:'private',useCache:false});
+      if (current && (current.statusCode !== 200 || !current.blob?.etag || !current.stream)) throw Error('Incomplete ballot');
+      const marks = current ? await new Response(current.stream).json() : {};
+      if (!marks || typeof marks !== 'object' || Array.isArray(marks)) throw Error('Invalid ballot');
+      if ((marks[id] || 0) === score) return;
+      if (score === 0) delete marks[id]; else marks[id] = score;
+      try {
+        await put(key, JSON.stringify(marks), {
+          access:'private', addRandomSuffix:false, contentType:'application/json',
+          ...(current ? {ifMatch:current.blob.etag} : {allowOverwrite:false})
+        });
+        return;
+      } catch (e) {
+        if (attempt === 5 || !/precondition|already exists|etag|conflict|conditional/i.test(e.name + ' ' + e.message)) throw e;
+        await new Promise(resolve=>setTimeout(resolve,80 * (attempt+1) + Math.random()*120));
+      }
     }
   }
 
@@ -76,7 +95,7 @@ function createBlobStore(seed) {
       const sess = await readJson(`state/sessions/${sidHash}.json`, null);
       if (!sess) return null;
       if (sess.expires_at < Date.now()) {
-        await del(`state/sessions/${sidHash}.json`).catch(() => {});
+        await del(`state/sessions/${sidHash}.json`);
         return null;
       }
       return sess;
@@ -85,7 +104,7 @@ function createBlobStore(seed) {
       await writeJson(`state/sessions/${sess.sid_hash}.json`, sess);
     },
     async deleteSession(sidHash) {
-      await del(`state/sessions/${sidHash}.json`).catch(() => {});
+      await del(`state/sessions/${sidHash}.json`);
     },
     async checkLoginLimit(key, maxHits, windowMs) {
       const p = `state/ratelimit/${hexKey(key)}.json`;
@@ -127,22 +146,9 @@ function createBlobStore(seed) {
     },
     async deleteItem(id) {
       await del(`state/items/${hexKey(id)}.json`).catch(() => {});
-      await Promise.all(MEMBERS.map(async m => {
-        const vp = `state/votes/${hexKey(m)}.json`;
-        const v = await readJson(vp, null);
-        if (v && Object.prototype.hasOwnProperty.call(v, id)) {
-          delete v[id];
-          await writeJson(vp, v);
-        }
-      }));
+      await Promise.all(MEMBERS.map(m => updateVote(m,id,0)));
     },
-    async setVote(member, itemId, score) {
-      const vp = `state/votes/${hexKey(member)}.json`;
-      const v = await readJson(vp, {});
-      if (score === 0) delete v[itemId];
-      else v[itemId] = score;
-      await writeJson(vp, v);
-    },
+    setVote: updateVote,
     async saveBudget(buffer, values) {
       await writeJson('state/budget.json', { buffer, values, updated_at: new Date().toISOString() });
     },
@@ -462,6 +468,7 @@ function createStore(seed, rootDir) {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     return createBlobStore(seed);
   }
+  if (process.env.VERCEL) throw Error('Missing persistent store');
   return createSqliteStore(seed, rootDir);
 }
 

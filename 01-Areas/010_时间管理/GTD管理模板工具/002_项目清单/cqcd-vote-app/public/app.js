@@ -10,6 +10,10 @@ let state = { members: [], cats: [], items: [], votes: {}, budget: { buffer: 15,
 let me = '', isAdmin = false, csrfToken = '';
 let city = 0, filter = '全部', mc = 0, selected = 0, userLoc = null, currentTab = 'pick';
 let pollTimer = null;
+let voteQueue = Promise.resolve(), pendingVotes = 0, revision = 0;
+let reading = false;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && me) fetchState(true)});
+window.addEventListener('online',()=>fetchState(true));
 
 function setSync(text, ok = true) {
   const el = $('syncStatus');
@@ -32,7 +36,7 @@ function showApp() {
   $('loginScreen').hidden = true;
   $('appRoot').hidden = false;
   $('meBadge').textContent = `当前：${me}${isAdmin ? '（组织者）' : ''}`;
-  if (!pollTimer) pollTimer = setInterval(() => fetchState(true), 15000);
+  if (!pollTimer) pollTimer = setInterval(() => { if(!document.hidden) fetchState(true) }, 15000);
 }
 
 async function apiFetch(url, options = {}) {
@@ -379,17 +383,23 @@ function renderAll() {
 }
 
 async function fetchState(silent = false) {
-  if (!me) return;
+  if (!me || reading || pendingVotes) return;
+  const start = revision, user = me;
+  reading = true;
   if (!silent) setSync('同步中...', true);
   try {
     const res = await apiFetch('/api/state');
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    state = await res.json();
-    renderAll();
+    const fresh = await res.json();
+    if(start !== revision || pendingVotes || me !== user) return;
+    if (fresh.me !== user) return location.reload();
+    const changed = JSON.stringify(state) !== JSON.stringify(fresh);
+    state = fresh;
+    if(changed || !silent) renderAll();
     setSync('已同步', true);
   } catch {
-    setSync('同步失败', false);
-  }
+    if(!pendingVotes) setSync('同步失败，稍后自动重试', false);
+  } finally { reading = false; }
 }
 
 async function submitVote(itemId, score) {
@@ -403,20 +413,27 @@ async function submitVote(itemId, score) {
 
   renderAll();
   setSync('保存中...', true);
-  try {
-    const res = await apiFetch('/api/votes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ item_id: itemId, score: next })
-    });
-    if (!res.ok) throw new Error();
-    setSync('已同步', true);
-  } catch {
-    if (prev === 0) delete state.votes[me][itemId];
-    else state.votes[me][itemId] = prev;
-    renderAll();
-    setSync('保存失败', false);
-  }
+  const actor = me, session = csrfToken;
+  pendingVotes++; revision++;
+  voteQueue = voteQueue.then(async () => {
+    try {
+      if (me !== actor || session !== csrfToken) return;
+      const res = await apiFetch('/api/votes', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({item_id:itemId,score:next}), keepalive:true
+      });
+      if (!res.ok || !(await res.json()).ok) throw Error('save failed');
+    } catch {
+      $('notice').textContent = '有评分未能确认，正在刷新云端记录。请核对后重新打分。';
+    } finally {
+      pendingVotes--;
+      if (!pendingVotes && me === actor) {
+        if ($('notice').textContent) fetchState(false);
+        else setSync('已同步',true);
+      }
+    }
+  });
+  return voteQueue;
 }
 
 function showPhoto(id) {
